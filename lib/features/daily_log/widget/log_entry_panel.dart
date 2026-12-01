@@ -12,6 +12,7 @@ import '../../../core/widgets/field_label.dart';
 import '../../../core/widgets/product_field.dart';
 import '../../../core/widgets/stepper_field.dart';
 import '../model/daily_log_state.dart';
+import 'log_date_picker.dart';
 
 /// What the user entered for a day.
 typedef LogInput = ({int? laser1, int? laser2, int? total, int? total2, bool totalReset, bool totalReset2, int? target, String note, String product});
@@ -64,11 +65,26 @@ class _LogEntryPanelState extends State<LogEntryPanel> {
     super.initState();
     _laser1.addListener(_changed);
     _laser2.addListener(_changed);
-    _total.addListener(_changed);
-    _total2.addListener(_changed);
+    _total.addListener(_total1Changed);
+    _total2.addListener(_total2Changed);
   }
 
   void _changed() => setState(() {});
+
+  void _total1Changed() => _totalChanged(LaserMachine.laser1, _laser1, _total, _reset);
+  void _total2Changed() => _totalChanged(LaserMachine.laser2, _laser2, _total2, _reset2);
+
+  void _totalChanged(LaserMachine machine, TextEditingController output, TextEditingController total, bool reset) {
+    final calculated = outputFromTotal(
+      previousTotal: widget.entry.previousTotalFor(machine),
+      total: int.tryParse(total.text.trim()),
+      reset: reset,
+    );
+    if (calculated != null && output.text != '$calculated') {
+      output.text = '$calculated';
+    }
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -107,13 +123,12 @@ class _LogEntryPanelState extends State<LogEntryPanel> {
   }
 
   Future<void> _pickDate() async {
-    final d = await showDatePicker(
-      context: context,
+    final d = await showLogDatePicker(
+      context,
       initialDate: DateTime.parse(widget.entry.date),
-      firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
-    if (d != null) widget.onDate(ymd(d));
+    if (mounted && d != null) widget.onDate(ymd(d));
   }
 
   /// The line under the machine total: whether it agrees with the day before + printed today,
@@ -143,9 +158,8 @@ class _LogEntryPanelState extends State<LogEntryPanel> {
       return note(Icons.calculate_outlined, C.onVariant, 'Expected total ${fmt(prev + printed)} ($since)',
           use: 'USE', onUse: () => totalController.text = '${prev + printed}');
     }
-    if (total != null && printed == null && !reset && total >= prev) {
-      return note(Icons.calculate_outlined, C.onVariant, 'Printed by the total: ${fmt(total - prev)} ($since)',
-          use: 'USE', onUse: () => outputController.text = '${total - prev}');
+    if (total != null && !reset && total >= prev) {
+      return note(Icons.calculate_outlined, C.success, 'Daily output filled automatically: ${fmt(total - prev)} ($since)');
     }
     if (total == null) return note(Icons.info_outline, C.onVariant, 'Previous $since');
     if (reset) return note(Icons.restart_alt, C.onVariant, 'Machine total was reset — not checked against $since');
@@ -201,7 +215,11 @@ class _LogEntryPanelState extends State<LogEntryPanel> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             value: reset,
-            onChanged: (v) => onReset(v ?? false),
+            onChanged: (v) {
+              final next = v ?? false;
+              onReset(next);
+              _totalChanged(laser, output, total, next);
+            },
             title: Text('${laser.label} total was reset', style: sans(14)),
           ),
       ];
@@ -242,49 +260,52 @@ class _LogEntryPanelState extends State<LogEntryPanel> {
         const FieldLabel('Note (optional)'),
         TextField(controller: _note, maxLines: 2, decoration: const InputDecoration(hintText: 'e.g. Line maintenance at 14:00')),
         SizedBox(height: 12.r),
-        Container(
-          padding: EdgeInsets.fromLTRB(12.r, 4.r, 4.r, 4.r),
-          decoration: BoxDecoration(color: C.low, borderRadius: BorderRadius.circular(12.r)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
-                child: Text(
-                  e.off
-                      ? '${e.holiday ?? 'Day off'} — no target'
-                      : _ownTarget
-                          ? 'Own target for this day'
-                          : 'Target ${fmt(e.monthTarget)} (month daily target)',
-                  style: sans(14, weight: FontWeight.w600),
+        Material(
+          color: C.low,
+          borderRadius: BorderRadius.circular(12.r),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12.r, 4.r, 4.r, 4.r),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    e.off
+                        ? '${e.holiday ?? 'Day off'} — no target'
+                        : _ownTarget
+                            ? 'Own target for this day'
+                            : 'Target ${fmt(e.monthTarget)} (month daily target)',
+                    style: sans(14, weight: FontWeight.w600),
+                  ),
                 ),
+                if (!e.off)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _ownTarget = !_ownTarget;
+                      if (_ownTarget && _target.text.isEmpty) _target.text = e.monthTarget?.toString() ?? '';
+                    }),
+                    child: Text(_ownTarget ? 'USE MONTH TARGET' : 'CHANGE FOR THIS DAY', style: mono(11, weight: FontWeight.w700, color: C.primary)),
+                  ),
+              ]),
+              if (_ownTarget && !e.off)
+                Padding(
+                  padding: EdgeInsets.only(right: 8.r, bottom: 8.r),
+                  child: TextField(
+                    controller: _target,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: mono(18, weight: FontWeight.w700, color: C.success),
+                    decoration: const InputDecoration(isDense: true),
+                  ),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.only(right: 8.r),
+                value: e.off,
+                onChanged: widget.onOffChanged,
+                title: Text('Day off', style: sans(14)),
+                subtitle: Text('Not a working day: no target, not counted as missing', style: sans(12, color: C.onVariant)),
               ),
-              if (!e.off)
-                TextButton(
-                  onPressed: () => setState(() {
-                    _ownTarget = !_ownTarget;
-                    if (_ownTarget && _target.text.isEmpty) _target.text = e.monthTarget?.toString() ?? '';
-                  }),
-                  child: Text(_ownTarget ? 'USE MONTH TARGET' : 'CHANGE FOR THIS DAY', style: mono(11, weight: FontWeight.w700, color: C.primary)),
-                ),
             ]),
-            if (_ownTarget && !e.off)
-              Padding(
-                padding: EdgeInsets.only(right: 8.r, bottom: 8.r),
-                child: TextField(
-                  controller: _target,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: mono(18, weight: FontWeight.w700, color: C.success),
-                  decoration: const InputDecoration(isDense: true),
-                ),
-              ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.only(right: 8.r),
-              value: e.off,
-              onChanged: widget.onOffChanged,
-              title: Text('Day off', style: sans(14)),
-              subtitle: Text('Not a working day: no target, not counted as missing', style: sans(12, color: C.onVariant)),
-            ),
-          ]),
+          ),
         ),
         SizedBox(height: 16.r),
         BigButton(label: e.log == null ? 'Save log' : 'Save changes', icon: Icons.check_circle_outline, onPressed: _saving ? null : _save),

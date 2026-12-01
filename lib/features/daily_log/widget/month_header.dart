@@ -69,7 +69,7 @@ class MonthHeader extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.track_changes, size: 22.r),
+                  Icon(Icons.track_changes, size: 22.r, color: C.onSurface),
                   SizedBox(width: 8.r),
                   Text(past ? 'Month result' : 'Month plan', style: sans(21, weight: FontWeight.w700)),
                 ],

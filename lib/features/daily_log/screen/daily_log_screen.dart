@@ -227,20 +227,22 @@ class _DailyLogViewState extends State<_DailyLogView> {
   Widget build(BuildContext context) => BlocBuilder<DailyLogCubit, DailyLogState>(
         builder: (context, state) {
           final pad = isTablet ? 24.r : 16.r;
+          final monthBar = MonthBar(
+            month: state.month,
+            view: state.view,
+            onPrevious: _cubit.previousMonth,
+            onNext: _cubit.nextMonth,
+            onPick: (date) => _open(ymd(date), machine: state.view == LogView.machine),
+            onToday: () => _cubit.showMonth(DateTime.now()),
+            onView: _cubit.setView,
+          );
           return Scaffold(
             appBar: const TrackerAppBar('Daily log'),
             body: ListView(
-              padding: EdgeInsets.fromLTRB(pad, pad, pad, 112.r),
+              padding: EdgeInsets.fromLTRB(pad, pad, pad, 144.r),
               children: [
-                MonthBar(
-                  month: state.month,
-                  view: state.view,
-                  onPrevious: _cubit.previousMonth,
-                  onNext: _cubit.nextMonth,
-                  onPick: _cubit.showMonth,
-                  onView: _cubit.setView,
-                ),
                 MonthHeader(summary: state.summary, ownTarget: state.ownTarget, onEditTarget: () => _editTarget(state)),
+                monthBar,
                 switch (state.view) {
                   LogView.calendar => MonthCalendar(summary: state.summary, selected: state.selected, onTap: _open, onToggleOff: _toggleOff),
                   LogView.list => MonthTable(summary: state.summary, selected: state.selected, onTap: _open),
@@ -257,7 +259,7 @@ class _DailyLogViewState extends State<_DailyLogView> {
                     icon: const Icon(Icons.precision_manufacturing_outlined),
                     label: Text('LOG READINGS', style: sans(14, weight: FontWeight.w700, spacing: 0.6, color: Colors.white)),
                   )
-                : Row(mainAxisSize: MainAxisSize.min, children: [
+                : Wrap(alignment: WrapAlignment.end, spacing: 12.r, runSpacing: 8.r, children: [
               FloatingActionButton.extended(
                 heroTag: 'log-scan',
                 backgroundColor: C.high,
@@ -266,7 +268,6 @@ class _DailyLogViewState extends State<_DailyLogView> {
                 icon: const Icon(Icons.qr_code_scanner),
                 label: Text('LOG BY SCAN', style: sans(14, weight: FontWeight.w700, spacing: 0.6)),
               ),
-              SizedBox(width: 12.r),
               FloatingActionButton.extended(
                 heroTag: 'log-day',
                 backgroundColor: C.primaryContainer,

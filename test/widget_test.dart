@@ -288,6 +288,13 @@ void main() {
     expect(totalGap(previousTotal: null, printed: 200, total: 1200), isNull);
   });
 
+  test('outputFromTotal: automatically derives daily output only without a reset', () {
+    expect(outputFromTotal(previousTotal: 1000000, total: 1004500), 4500);
+    expect(outputFromTotal(previousTotal: 1000000, total: 1004500, reset: true), isNull);
+    expect(outputFromTotal(previousTotal: 1000000, total: 4500), isNull);
+    expect(outputFromTotal(previousTotal: null, total: 1004500), isNull);
+  });
+
   test('MonthSummary: per-day miss, running month miss, plan from here and the machine check', () {
     final days = {
       for (final d in const [

@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/responsive.dart';
 import '../model/daily_log_state.dart';
+import 'log_date_picker.dart';
 
 /// Month switcher (◀ month ▶, tap the name to pick one) and the calendar / list toggle.
 class MonthBar extends StatelessWidget {
@@ -15,6 +16,7 @@ class MonthBar extends StatelessWidget {
     required this.onNext,
     required this.onPick,
     required this.onView,
+    this.onToday,
   });
 
   final DateTime month;
@@ -23,17 +25,11 @@ class MonthBar extends StatelessWidget {
   final VoidCallback onNext;
   final ValueChanged<DateTime> onPick;
   final ValueChanged<LogView> onView;
+  final VoidCallback? onToday;
 
   Future<void> _pick(BuildContext context) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: month,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(DateTime.now().year + 2),
-      initialDatePickerMode: DatePickerMode.year,
-      helpText: 'PICK ANY DAY OF THE MONTH',
-    );
-    if (picked != null) onPick(picked);
+    final picked = await showLogDatePicker(context, initialDate: month);
+    if (context.mounted && picked != null) onPick(picked);
   }
 
   @override
@@ -58,12 +54,14 @@ class MonthBar extends StatelessWidget {
       onSelectionChanged: (s) => onView(s.first),
     );
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: 12.r),
-      child: Row(
+    Widget navigation() => Row(
         children: [
-          IconButton(onPressed: onPrevious, icon: const Icon(Icons.chevron_left), tooltip: 'Previous month'),
-          Expanded(
+          IconButton(
+            onPressed: onPrevious,
+            icon: const Icon(Icons.chevron_left, color: Colors.white),
+            tooltip: 'Previous month',
+          ),
+          Flexible(
             child: InkWell(
               borderRadius: BorderRadius.circular(8.r),
               onTap: () => _pick(context),
@@ -77,12 +75,21 @@ class MonthBar extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(onPressed: onNext, icon: const Icon(Icons.chevron_right), tooltip: 'Next month'),
+          IconButton(
+            onPressed: onNext,
+            icon: const Icon(Icons.chevron_right, color: Colors.white),
+            tooltip: 'Next month',
+          ),
           if (!isCurrent)
-            TextButton(onPressed: () => onPick(now), child: Text('TODAY', style: mono(12, weight: FontWeight.w700, color: C.primary))),
-          SizedBox(width: 8.r),
-          toggle,
-        ],
+            TextButton(onPressed: onToday ?? () => onPick(now), child: Text('TODAY', style: mono(12, weight: FontWeight.w700, color: C.primary))),
+        ]);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: 12.r),
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < 620.r
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [navigation(), SizedBox(height: 8.r), Align(alignment: Alignment.centerRight, child: toggle)])
+            : Row(children: [Expanded(child: navigation()), SizedBox(width: 8.r), toggle]),
       ),
     );
   }

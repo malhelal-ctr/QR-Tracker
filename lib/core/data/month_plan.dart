@@ -19,6 +19,11 @@ int? monthDailyTarget(String month, Map<String, int> monthTargets, {int? fallbac
 int? totalGap({required int? previousTotal, required int? printed, required int? total, bool reset = false}) =>
     reset || previousTotal == null || printed == null || total == null ? null : total - (previousTotal + printed);
 
+/// Daily output implied by two cumulative machine-counter readings.
+/// Returns null when the counter reset or there is no safe previous reading.
+int? outputFromTotal({required int? previousTotal, required int? total, bool reset = false}) =>
+    reset || previousTotal == null || total == null || total < previousTotal ? null : total - previousTotal;
+
 /// The latest machine total logged before [date] (yyyy-MM-dd), with its date.
 ({String date, int total})? previousTotal(String date, Iterable<Day> days, {LaserMachine machine = LaserMachine.laser1}) {
   Day? best;

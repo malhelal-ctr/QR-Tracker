@@ -9,6 +9,7 @@ import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/date_row.dart';
 import '../../../core/widgets/field_label.dart';
 import '../model/daily_log_state.dart';
+import 'log_date_picker.dart';
 
 typedef MachineReadings = ({int? laser1, bool reset1, int? laser2, bool reset2});
 
@@ -59,13 +60,12 @@ class _MachineReadingSheetState extends State<MachineReadingSheet> {
   }
 
   Future<void> _pickDate() async {
-    final d = await showDatePicker(
-      context: context,
+    final d = await showLogDatePicker(
+      context,
       initialDate: DateTime.parse(widget.entry.date),
-      firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
-    if (d != null) widget.onDate(ymd(d));
+    if (mounted && d != null) widget.onDate(ymd(d));
   }
 
   List<Widget> _machineFields(LaserMachine machine, TextEditingController controller, bool reset, ValueChanged<bool> onReset) {
