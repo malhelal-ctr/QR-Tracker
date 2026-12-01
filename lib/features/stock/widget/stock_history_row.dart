@@ -17,6 +17,14 @@ class StockHistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, icon, pill, kind) = switch (move.type) {
+      StockMoveType.openingStock => (
+          'Starting stock',
+          Icons.inventory_2_outlined,
+          'U ${fmt(move.unprintedQty ?? 0)} · P ${fmt(move.printedQty ?? 0)}',
+          PillKind.info,
+        ),
+      StockMoveType.printed => ('Lids printed', Icons.print_outlined, '+${fmt(move.qty)}', PillKind.success),
+      StockMoveType.production => ('Production', Icons.factory_outlined, '-${fmt(move.qty)}', PillKind.info),
       StockMoveType.received => ('Delivery received', Icons.local_shipping_outlined, '+${fmt(move.qty)}', PillKind.success),
       StockMoveType.waste => ('Waste', Icons.delete_outline, '−${fmt(move.qty)}', PillKind.danger),
       StockMoveType.count => ('Stock count', Icons.fact_check_outlined, '= ${fmt(move.qty)}', PillKind.info),

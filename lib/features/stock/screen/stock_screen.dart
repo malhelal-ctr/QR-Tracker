@@ -10,9 +10,7 @@ import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/history_header.dart';
 import '../cubit/stock_cubit.dart';
 import '../model/stock_state.dart';
-import '../widget/low_stock_card.dart';
 import '../widget/movement_form.dart';
-import '../widget/run_out_card.dart';
 import '../widget/stock_history_row.dart';
 import '../widget/stock_level_card.dart';
 
@@ -41,7 +39,6 @@ class _StockView extends StatelessWidget {
           stackGap: 24.r,
           left: [
             StockLevelCard(stats: state.stats),
-            if (state.stats.forecast case final forecast?) RunOutCard(forecast: forecast),
             MovementForm(
               type: state.type,
               date: state.date,
@@ -51,31 +48,22 @@ class _StockView extends StatelessWidget {
                   context: context,
                   initialDate: state.date,
                   firstDate: DateTime(2020),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                  lastDate: DateTime.now(),
                 );
                 if (d != null) cubit.setDate(d);
               },
-              onSave: (qty, note) async {
-                final error = await cubit.add(qty, note);
+              onSave: (qty, unprinted, printed) async {
+                final error = await cubit.add(quantity: qty, unprinted: unprinted, printed: printed);
                 if (context.mounted) showSnack(context, error ?? 'Stock updated', error: error != null);
                 return error == null;
               },
-            ),
-            LowStockCard(
-              leadTime: state.leadTime,
-              notify: state.notify,
-              notifyAt: state.notifyAt,
-              lowStock: state.stats.lowStock,
-              onLeadTime: cubit.setLeadTime,
-              onNotify: cubit.setNotify,
-              onLowStock: cubit.setLowStock,
             ),
           ],
           right: [
             HistoryHeader(count: state.history.length, title: 'Stock log'),
             SizedBox(height: 12.r),
             if (state.history.isEmpty)
-              Panel(child: Text('No stock entries yet. Start with a stock count or a delivery.', style: sans(15, color: C.onVariant))),
+              Panel(child: Text('No stock entries yet. Enter your starting stock to begin.', style: sans(15, color: C.onVariant))),
             for (final move in state.history)
               StockHistoryRow(
                 move: move,

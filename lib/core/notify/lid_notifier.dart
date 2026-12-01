@@ -43,7 +43,7 @@ List<LidAlert> plannedLidAlerts({
 }
 
 String _body(LidForecast f, int left) {
-  if (left <= 0) return 'No lids left. Log a delivery or a stock count when new lids arrive.';
+  if (left <= 0) return 'No lids left. Update the starting stock when new lids arrive.';
   final runOut = f.runOut == null ? '' : ', runs out ${fmtDate(f.runOut!)}';
   final rate = f.average == null ? '' : ' (at your average ${fmt(f.average)}/day)';
   return '${fmt(left)} lids left$runOut$rate. Order new lids now.';

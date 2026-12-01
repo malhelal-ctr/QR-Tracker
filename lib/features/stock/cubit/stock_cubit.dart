@@ -6,7 +6,7 @@ import '../../../core/data/tracker_repository.dart';
 import '../model/stock_state.dart';
 
 class StockCubit extends Cubit<StockState> with RepositoryListener {
-  StockCubit(this._repository) : super(_read(_repository, StockState(stats: _repository.stock, history: const [], type: StockMoveType.received, date: DateTime.now()))) {
+  StockCubit(this._repository) : super(_read(_repository, StockState(stats: _repository.stock, history: const [], type: StockMoveType.openingStock, date: DateTime.now()))) {
     listenTo(_repository, () => emit(_read(_repository, state)));
   }
 
@@ -15,9 +15,6 @@ class StockCubit extends Cubit<StockState> with RepositoryListener {
   static StockState _read(TrackerRepository repository, StockState state) => state.copyWith(
         stats: repository.stock,
         history: repository.stockMoves.reversed.toList(),
-        leadTime: repository.lidLeadTime,
-        notify: repository.lidNotify,
-        notifyAt: repository.lidNotifyAt,
       );
 
   void setType(StockMoveType type) => emit(state.copyWith(type: type));
@@ -25,19 +22,27 @@ class StockCubit extends Cubit<StockState> with RepositoryListener {
   void setDate(DateTime date) => emit(state.copyWith(date: date));
 
   /// Adds the form entry. Returns an error message, or null when saved.
-  Future<String?> add(String quantity, String note) async {
+  Future<String?> add({required String quantity, required String unprinted, required String printed}) async {
+    if (state.type == StockMoveType.openingStock) {
+      final unprintedQty = int.tryParse(unprinted.trim());
+      final printedQty = int.tryParse(printed.trim());
+      if (unprintedQty == null || printedQty == null || unprintedQty < 0 || printedQty < 0) return 'Enter both stock counts';
+      await _repository.addStockMove(
+        state.type,
+        0,
+        state.date,
+        unprintedQty: unprintedQty,
+        printedQty: printedQty,
+      );
+      return null;
+    }
+
     final qty = int.tryParse(quantity.trim());
-    if (qty == null || qty < 0 || (qty == 0 && state.type != StockMoveType.count)) return 'Enter the number of lids';
-    await _repository.addStockMove(state.type, qty, state.date, note: note.trim());
+    if (qty == null || qty <= 0) return 'Enter a quantity greater than zero';
+    await _repository.addStockMove(state.type, qty, state.date);
     return null;
   }
 
   Future<void> delete(int ts) => _repository.deleteStockMove(ts);
 
-  /// Null turns the minimum-lids warning off.
-  Future<void> setLowStock(int? lids) => _repository.setLowStock(lids);
-
-  Future<void> setLeadTime(int days) => _repository.setLidLeadTime(days);
-
-  Future<void> setNotify(bool on, int? minutes) => _repository.setLidNotify(on: on, minutes: minutes);
 }

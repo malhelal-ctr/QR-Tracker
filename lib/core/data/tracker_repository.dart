@@ -179,17 +179,31 @@ class TrackerRepository {
   StockStats get stock {
     final remaining = LaserMachine.values.fold<int>(0, (a, machine) => a + progressFor(machine).remaining);
     final now = DateTime.now();
-    final average = workingDayAverage(days: _dayMap.values, isOff: isOff, today: now);
-    // per record: each counter is checked against the stock count by its own log time
-    final stats = StockStats.compute(moves: _stockMoves, days: _entryMap.values, remainingCodes: remaining, avgDailyUse: average, lowStock: _lowStock);
+    final today = ymd(now);
+    final opening = _stockMoves.where((move) => move.type == StockMoveType.openingStock).fold<StockMove?>(null, (latest, move) {
+      if (latest == null || move.date.compareTo(latest.date) > 0 || (move.date == latest.date && move.ts > latest.ts)) return move;
+      return latest;
+    });
+    final productionByDate = <String, int>{};
+    for (final move in _stockMoves.where((move) =>
+        opening != null &&
+        (move.date.compareTo(opening.date) > 0 || (move.date == opening.date && move.ts > opening.ts)) &&
+        move.type == StockMoveType.production &&
+        move.date.compareTo(today) <= 0 &&
+        !isOff(move.date))) {
+      productionByDate.update(move.date, (qty) => qty + move.qty, ifAbsent: () => move.qty);
+    }
+    final recentProduction = productionByDate.keys.toList()..sort((a, b) => b.compareTo(a));
+    final recent = recentProduction.take(7).map((date) => productionByDate[date]!).toList();
+    final average = recent.isEmpty ? null : (recent.fold<int>(0, (sum, qty) => sum + qty) / recent.length).round();
+    final stats = StockStats.compute(moves: _stockMoves, remainingCodes: remaining, lowStock: _lowStock, now: now);
     if (!stats.hasData) return stats;
     final forecast = LidForecast.compute(
       onHand: stats.onHand,
       average: average,
       isOff: isOff,
       leadTime: _lidLeadTime,
-      bestRate: dailyTargetFor(ym(now)),
-      todayLogged: _dayMap[ymd(now)]?.counter != null,
+      todayLogged: productionByDate.containsKey(today),
       now: now,
     );
     return stats.withForecast(forecast);
@@ -791,8 +805,30 @@ class TrackerRepository {
     _changes.add(null);
   }
 
-  Future<void> addStockMove(StockMoveType type, int qty, DateTime date, {String note = ''}) async {
-    final move = StockMove(ts: DateTime.now().millisecondsSinceEpoch, date: ymd(date), type: type, qty: qty, note: note);
+  Future<void> addStockMove(
+    StockMoveType type,
+    int qty,
+    DateTime date, {
+    int? unprintedQty,
+    int? printedQty,
+    String note = '',
+  }) async {
+    if (type == StockMoveType.printed || type == StockMoveType.production) {
+      final previous = _stockMoves.where((move) => move.type == type && move.date == ymd(date)).firstOrNull;
+      if (previous != null) {
+        await _stock.delete(previous.ts.toString());
+        _stockMoves.removeWhere((move) => move.ts == previous.ts);
+      }
+    }
+    final move = StockMove(
+      ts: DateTime.now().millisecondsSinceEpoch,
+      date: ymd(date),
+      type: type,
+      qty: qty,
+      unprintedQty: unprintedQty,
+      printedQty: printedQty,
+      note: note,
+    );
     await _stock.put(move.ts.toString(), move.toMap());
     _stockMoves.add(move);
     _changes.add(null);

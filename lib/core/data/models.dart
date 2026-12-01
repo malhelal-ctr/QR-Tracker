@@ -118,6 +118,15 @@ List<(String, List<ArchivedList>)> groupByProduct(Iterable<ArchivedList> lists) 
 }
 
 enum StockMoveType {
+  /// Manual opening count for the new unprinted / printed stock flow.
+  openingStock,
+
+  /// Lids successfully printed; transfer from unprinted to printed stock.
+  printed,
+
+  /// Finished joint compound containers produced; subtract the same lid count from printed stock.
+  production,
+
   /// Lids delivered (+).
   received,
 
@@ -130,13 +139,15 @@ enum StockMoveType {
 
 /// One entry in the lid stock log.
 class StockMove {
-  const StockMove({required this.ts, required this.date, required this.type, required this.qty, this.note = ''});
+  const StockMove({required this.ts, required this.date, required this.type, required this.qty, this.unprintedQty, this.printedQty, this.note = ''});
 
   factory StockMove.fromMap(Map m) => StockMove(
         ts: m['ts'] as int,
         date: m['date'] as String,
         type: StockMoveType.values.byName(m['type'] as String),
         qty: m['qty'] as int,
+        unprintedQty: m['unprintedQty'] as int?,
+        printedQty: m['printedQty'] as int?,
         note: (m['note'] as String?) ?? '',
       );
 
@@ -145,9 +156,19 @@ class StockMove {
   final String date; // yyyy-MM-dd
   final StockMoveType type;
   final int qty;
+  final int? unprintedQty;
+  final int? printedQty;
   final String note;
 
-  Map<String, dynamic> toMap() => {'ts': ts, 'date': date, 'type': type.name, 'qty': qty, 'note': note};
+  Map<String, dynamic> toMap() => {
+        'ts': ts,
+        'date': date,
+        'type': type.name,
+        'qty': qty,
+        'unprintedQty': unprintedQty,
+        'printedQty': printedQty,
+        'note': note,
+      };
 }
 
 /// One log record: what was printed / targeted / shipped on [date]. Stored under [id], so a date can

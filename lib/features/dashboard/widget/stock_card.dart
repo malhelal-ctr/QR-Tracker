@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-
-import '../../../core/data/lid_forecast.dart';
 import '../../../core/data/stock_stats.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
@@ -34,30 +31,21 @@ class StockCard extends StatelessWidget {
                     : const Pill('IN STOCK', kind: PillKind.success),
           ),
           if (!s.hasData)
-            Text('Not tracked yet. Add a stock count or a delivery to start.', style: sans(14, color: C.onVariant))
-          else
+            Text('Not tracked yet. Enter your unprinted and printed stock to start.', style: sans(14, color: C.onVariant))
+          else ...[
             Pair(
-              Metric(label: 'On hand', value: fmt(s.onHand), unit: 'lids', valueColor: s.isLow || s.onHand < 0 ? C.danger : null),
-              Metric(
-                label: 'Runs out',
-                value: switch (s.forecast) {
-                  final f? when f.onHand <= 0 => 'Out',
-                  LidForecast(runOut: final d?) => DateFormat('EEE d MMM').format(d),
-                  _ => '—',
-                },
-                valueColor: s.isLow ? C.danger : null,
-                caption: switch (s.forecast) {
-                  LidForecast(average: null) => 'Log printed counts to see this',
-                  final f? when f.needsOrder => 'Order now',
-                  LidForecast(orderBy: final d?) => 'Order by ${fmtDate(d)}',
-                  _ => s.shortfall > 0 ? 'Short ${fmt(s.shortfall)} for the list' : 'Enough for the list',
-                },
-                captionColor: s.isLow ? C.danger : null,
-              ),
+              Metric(label: 'Unprinted', value: fmt(s.unprintedOnHand), unit: 'lids'),
+              Metric(label: 'Printed QR', value: fmt(s.printedOnHand), unit: 'lids'),
             ),
+            SizedBox(height: 8.r),
+            Text(
+              s.latestProduction == 0 ? 'No production recorded yet' : 'Latest production: ${fmt(s.latestProduction)} containers · ${fmtDay(s.productionDate)}',
+              style: sans(13, color: C.onVariant),
+            ),
+          ],
           SizedBox(height: 12.r),
           BigButton(
-            label: s.hasData ? 'Open stock' : 'Set up stock',
+            label: s.hasData ? 'Open stock' : 'Enter starting stock',
             icon: Icons.inventory_2_outlined,
             style: BigButtonStyle.tonal,
             height: 52.r,

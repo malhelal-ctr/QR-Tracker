@@ -22,7 +22,7 @@ class LidForecastDay {
 
   final DateTime date;
 
-  /// Day off (weekend, holiday, single day off): no printing.
+  /// Day off (weekend, holiday, single day off): no production.
   final bool off;
 
   /// Lids expected to be used that day.
@@ -43,8 +43,8 @@ int? workingDayAverage({required Iterable<Day> days, required bool Function(Stri
   return (recent.fold<int>(0, (a, d) => a + d.counter!) / recent.length).round();
 }
 
-/// When the lids run out: lids on hand are used up one working day at a time at the average daily
-/// printing, skipping days off. The month target gives a best-case (earliest) run-out day only;
+/// When the lids run out: total lids on hand are used one working day at a time at the average daily
+/// production, skipping days off. The optional rate gives a best-case (earliest) run-out day only;
 /// the status and reminders follow the average.
 class LidForecast {
   const LidForecast({
@@ -60,8 +60,8 @@ class LidForecast {
     this.timeline = const [],
   });
 
-  /// [onHand]: lids now. [average]: printed per working day. [bestRate]: the month's daily target.
-  /// [leadTime]: working days needed to get new lids. [todayLogged]: today's printing is already in
+  /// [onHand]: lids now. [average]: production per working day. [bestRate]: an optional daily target.
+  /// [leadTime]: working days needed to get new lids. [todayLogged]: today's production is already in
   /// [onHand], so the forecast starts tomorrow.
   factory LidForecast.compute({
     required int onHand,
@@ -138,7 +138,7 @@ class LidForecast {
 
   final int onHand;
 
-  /// Printed per working day (recent average); null without printed counts.
+  /// Production per working day (recent average); null without production counts.
   final int? average;
 
   /// Working days needed to get new lids after ordering.
@@ -178,7 +178,7 @@ class LidForecast {
   /// Stock needs ordering: low, critical or out.
   bool get needsOrder => status != null && status != LidStatus.ok;
 
-  /// Lids expected to be left at the start of [date] (before its printing).
+  /// Lids expected to be left at the start of [date] (before its production).
   int leftAtStartOf(DateTime date) {
     var left = onHand;
     for (final d in timeline) {

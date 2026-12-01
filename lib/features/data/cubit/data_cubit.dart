@@ -106,8 +106,16 @@ class DataCubit extends Cubit<DataState> with RepositoryListener {
   Future<String?> exportStock() => _save(
         'qr-lid-stock-${ymd(DateTime.now())}.csv',
         toCsv([
-          ['Date', 'Type', 'Lids', 'Note'],
-          for (final m in _repository.stockMoves) [m.date, m.type.name, m.type == StockMoveType.waste ? -m.qty : m.qty, m.note],
+          ['Date', 'Type', 'Quantity', 'Unprinted stock', 'Printed stock', 'Note'],
+          for (final m in _repository.stockMoves)
+            [
+              m.date,
+              m.type.name,
+              m.type == StockMoveType.production ? -m.qty : m.qty,
+              m.unprintedQty,
+              m.printedQty,
+              m.note,
+            ],
         ]),
         'text/csv',
       );
